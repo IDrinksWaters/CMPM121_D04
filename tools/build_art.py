@@ -100,6 +100,7 @@ def make_materials():
         "t": pbr_material("Frost", "#6f9dac", roughness=0.9),
         "w": pbr_material("Basalt", "#252f51", roughness=0.9),
         "f": pbr_material("Food", "#ff3d7f", roughness=0.4, emission="#ff2a6d", strength=2.0),
+        "r": pbr_material("Boulder", "#8c8078", roughness=0.95),
     })
 
 
@@ -323,6 +324,27 @@ def build_wall(bm):
     """])
 
 
+def build_rock(bm):
+    """A boulder with glowing cracks, so a rock that just fell is easy to spot."""
+    '''FOR THE ROCKFALL LEVELS!!!!'''
+    voxels(bm, ["""
+        .rr.
+        rrrr
+        rrrr
+        .rr.
+        """, """
+        .rr.
+        rorr
+        rrro
+        .rr.
+        """, """
+        ....
+        .rr.
+        .rr.
+        ....
+        """])
+
+
 def build_food(bm):
     """A glowing berry."""
     voxels(bm, ["""
@@ -356,6 +378,7 @@ PROPS = {  # things that sit on a floor cell, such as food
 TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one builder and one line
     "floor": build_floor,
     "wall": build_wall,
+    "rock": build_rock,
 }
 
 

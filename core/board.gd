@@ -8,6 +8,7 @@ extends RefCounted
 const TILES := {
 	"floor": {"solid": false},
 	"wall": {"solid": true},
+	"rock": {"solid": true},  # falls during play; see Session.rocks
 }
 
 var size: Vector2i

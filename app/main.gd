@@ -2,7 +2,7 @@
 ## It never decides rules: those live in core/session.gd.
 extends Node3D
 
-const GRID := Vector2i(48, 48)  # your call: bigger grids make the dragon feel finer
+const LEVELS := ["res://levels/01_rockfall.txt"]  # played in this order; add a file, add a line
 const TICK_SECONDS := 0.1
 const FONT_PATH := "res://assets/PressStart2P-Regular.ttf"  # pixel font, SIL OFL
 const WAVE := "[wave amp=40.0 freq=4.0 connected=2]%s[/wave]"  # every word in the game waves
@@ -14,9 +14,13 @@ const DIRECTIONS := {
 	"ui_right": Vector2i.RIGHT,
 }
 
-var session := Session.new(GRID)
+static var level_index := 0  # survives a scene reload, so clearing a level moves on
+
+var level: Level
+var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
+var rock_nodes := {}  # cell -> the MeshInstance3D drawn for the rock that fell there
 var camera := Camera3D.new()
 var food_node := MeshInstance3D.new()
 var score_label := RichTextLabel.new()
@@ -29,6 +33,10 @@ var _clock := 0.0
 func _ready() -> void:
 	meshes = Stage.load_kit()
 	font = load(FONT_PATH)
+	level = Level.load_file(LEVELS[level_index])
+	if not level.errors.is_empty():
+		push_error("\n".join(PackedStringArray(level.errors)))
+	session = Session.for_level(level, randi())
 	_build_stage()
 	_build_hud()
 	_draw_dragon()
@@ -38,8 +46,12 @@ func _ready() -> void:
 
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
-	# Enter wakes a dormant dragon: a fresh scene means a fresh Session.
-	if session.state == Session.State.DORMANT and event.is_action_pressed("ui_accept"):
+	# Enter ends the pause after a run: a fresh scene means a fresh Session. Clearing
+	# a level moves on to the next one; a dormant dragon tries the same level again.
+	var over := session.state == Session.State.DORMANT or session.state == Session.State.CLEARED
+	if over and event.is_action_pressed("ui_accept"):
+		if session.state == Session.State.CLEARED:
+			level_index = (level_index + 1) % LEVELS.size()
 		get_tree().reload_current_scene()
 		return
 	for action in DIRECTIONS:
@@ -54,6 +66,7 @@ func _process(delta: float) -> void:
 		session.tick()
 		_draw_dragon()
 		_draw_food()
+		_draw_rocks()
 	_draw_status()
 	_follow(delta)
 
@@ -113,7 +126,22 @@ func _set_text(label: RichTextLabel, text: String) -> void:
 func _draw_food() -> void:
 	food_node.visible = session.food != Session.NO_FOOD
 	food_node.position = _center(session.food)
-	_set_text(score_label, WAVE % ("Eaten: %d" % session.score))
+	_set_text(score_label, WAVE % ("Eaten: %d / %d" % [session.score, session.goal]))
+
+
+## Rocks fall during play, after the Stage drew the ground, so each new one gets a
+## mesh of its own and drops in from above. Rocks never leave, so drawing once is enough.
+func _draw_rocks() -> void:
+	for cell in session.rocks:
+		if cell in rock_nodes:
+			continue
+		var rock := MeshInstance3D.new()
+		rock.mesh = meshes["rock"]
+		rock.position = _center(cell)
+		add_child(rock)
+		rock_nodes[cell] = rock
+		var fall := create_tween()
+		fall.tween_property(rock, "position:y", 0.0, 0.4).from(8.0).set_trans(Tween.TRANS_QUAD)
 
 
 ## What the player should read right now: how to start, or why the dragon is asleep.
@@ -124,7 +152,18 @@ func _draw_status() -> void:
 	var message := ""
 	match session.state:
 		Session.State.WAITING:
-			message = "[center]%s[/center]" % (WAVE % "Press an arrow key to start")
+			var intro := "%s\nEat %d glowberries\nPress an arrow key to start"
+			message = "[center]%s[/center]" % (WAVE % (intro % [level.title, level.goal]))
+		Session.State.CLEARED:
+			var lines := PackedStringArray(
+				[
+					"Level cleared",
+					level.title,
+					"Glowberries eaten: %d" % session.score,
+					"Press Enter for the next level",
+				]
+			)
+			message = "[center]%s[/center]" % (WAVE % "\n".join(lines))
 		Session.State.DORMANT:
 			var lines := PackedStringArray(
 				[
