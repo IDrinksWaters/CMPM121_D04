@@ -2,7 +2,11 @@
 ## It never decides rules: those live in core/session.gd.
 extends Node3D
 
-const LEVELS := ["res://levels/01_rockfall.txt"]  # played in this order; add a file, add a line
+const LEVELS := [  # played in this order; add a file, add a line
+	"res://levels/01_rockfall.txt",
+	"res://levels/02_coil.txt",
+	"res://levels/03_closing_hunger.txt",
+]
 const TICK_SECONDS := 0.1
 const FONT_PATH := "res://assets/PressStart2P-Regular.ttf"  # pixel font, SIL OFL
 const WAVE := "[wave amp=40.0 freq=4.0 connected=2]%s[/wave]"  # every word in the game waves
@@ -20,7 +24,7 @@ var level: Level
 var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
-var rock_nodes := {}  # cell -> the MeshInstance3D drawn for the rock that fell there
+var placed_nodes := {}  # cell -> the mesh drawn there after the ground was built
 var camera := Camera3D.new()
 var food_node := MeshInstance3D.new()
 var score_label := RichTextLabel.new()
@@ -66,7 +70,8 @@ func _process(delta: float) -> void:
 		session.tick()
 		_draw_dragon()
 		_draw_food()
-		_draw_rocks()
+		_draw_placed(session.rocks, "rock", 8.0)
+		_draw_placed(session.closed, "wall", -1.0)
 	_draw_status()
 	_follow(delta)
 
@@ -126,22 +131,32 @@ func _set_text(label: RichTextLabel, text: String) -> void:
 func _draw_food() -> void:
 	food_node.visible = session.food != Session.NO_FOOD
 	food_node.position = _center(session.food)
-	_set_text(score_label, WAVE % ("Eaten: %d / %d" % [session.score, session.goal]))
+	var text := "Eaten: %d / %d" % [session.score, session.goal]
+	if session.hunger_max > 0:
+		text += "\nEnergy: %s" % _energy_meter()
+	_set_text(score_label, WAVE % text)
 
 
-## Rocks fall during play, after the Stage drew the ground, so each new one gets a
-## mesh of its own and drops in from above. Rocks never leave, so drawing once is enough.
-func _draw_rocks() -> void:
-	for cell in session.rocks:
-		if cell in rock_nodes:
+## The hunger left, as ten steps. Round brackets, because [ starts a BBCode tag.
+func _energy_meter() -> String:
+	var filled := ceili(10.0 * session.hunger / session.hunger_max)
+	return "(%s%s)" % ["#".repeat(filled), "-".repeat(10 - filled)]
+
+
+## Rocks fall and walls close in during play, after the Stage drew the ground, so each
+## new one gets a mesh of its own: a rock drops in from above, a wall rises from below.
+## Neither leaves, so drawing each cell once is enough.
+func _draw_placed(cells: Array[Vector2i], mesh_name: String, from_y: float) -> void:
+	for cell in cells:
+		if cell in placed_nodes:
 			continue
-		var rock := MeshInstance3D.new()
-		rock.mesh = meshes["rock"]
-		rock.position = _center(cell)
-		add_child(rock)
-		rock_nodes[cell] = rock
-		var fall := create_tween()
-		fall.tween_property(rock, "position:y", 0.0, 0.4).from(8.0).set_trans(Tween.TRANS_QUAD)
+		var node := MeshInstance3D.new()
+		node.mesh = meshes[mesh_name]
+		node.position = _center(cell)
+		add_child(node)
+		placed_nodes[cell] = node
+		var move := create_tween()
+		move.tween_property(node, "position:y", 0.0, 0.4).from(from_y).set_trans(Tween.TRANS_QUAD)
 
 
 ## What the player should read right now: how to start, or why the dragon is asleep.
@@ -168,7 +183,8 @@ func _draw_status() -> void:
 			var lines := PackedStringArray(
 				[
 					"Dormant",
-					"The dragon sleeps to save its energy.",
+					"The dragon starved." if session.starved else "The dragon crashed.",
+					"It sleeps to save its energy.",
 					"Glowberries eaten: %d" % session.score,
 					"Press Enter to wake up",
 				]

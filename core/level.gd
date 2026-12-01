@@ -6,7 +6,7 @@ extends RefCounted
 
 const START := "start"  # legend word: a floor cell where the dragon's head begins
 const NO_START := Vector2i(-1, -1)
-const NUMBER_SETTINGS := ["goal", "rock_every", "rock_max"]
+const NUMBER_SETTINGS := ["goal", "rock_every", "rock_max", "hunger", "close_every", "close_rings"]
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 var source := ""  # the file this came from, for error messages
@@ -14,6 +14,9 @@ var title := ""
 var goal := 1  # glowberries to eat to clear the level
 var rock_every := 0  # ticks between falling rocks; 0 means none
 var rock_max := 0  # most rocks on the board at once
+var hunger := 0  # ticks the dragon can go without a glowberry; 0 means it never starves
+var close_every := 0  # ticks between walls closing in; 0 means they never do
+var close_rings := 0  # how many rings of floor, counting in from the border, will close
 var size := Vector2i.ZERO
 var tiles := {}  # Vector2i cell -> tile kind name
 var start := NO_START  # where the dragon's head begins

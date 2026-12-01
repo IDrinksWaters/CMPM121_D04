@@ -87,9 +87,8 @@ func test_a_sealed_off_pocket_is_reported() -> void:
 
 
 # Every file in levels/ is checked, so a new level is covered by adding the file.
-# Raise the 1 to 3 once the other two levels exist.
-func test_there_are_levels_to_load() -> void:
-	assert_true(_level_paths().size() >= 1)
+func test_there_are_at_least_three_levels() -> void:
+	assert_true(_level_paths().size() >= 3)
 
 
 func test_every_level_file_parses_without_errors() -> void:

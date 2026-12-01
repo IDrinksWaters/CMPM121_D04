@@ -1,15 +1,18 @@
-## One run at the game: the board and the dragon on it, from the first tick until the run ends
+## One run at the game: the board and the dragon on it, from the first tick until the
+## run ends. Rules that involve more than the dragon (food, score, what the dragon can
+## run into) belong here, so Dragon stays about movement and app/ only draws.
 class_name Session
 extends RefCounted
 
 ## WAITING: nothing moves until the first arrow key. PLAYING: ticks move the dragon.
 ## DORMANT: the run is over; the dragon sleeps to save its energy.
-## CLEARED: the level's goal was reacehd
+## CLEARED: the level's goal was reached.
 enum State { WAITING, PLAYING, DORMANT, CLEARED }
 
 const GROWTH_PER_FOOD := 3  # cells the body gains per bite
 const NO_FOOD := Vector2i(-1, -1)  # off the board: "there is no food right now"
 const ROCK_SAFE_DISTANCE := 5  # a rock never falls within this many steps of the head
+const CLOSE_SAFE_DISTANCE := 3  # walls never close this near the head (or on the body)
 
 var board: Board
 var dragon: Dragon
@@ -18,6 +21,10 @@ var food := NO_FOOD
 var score := 0  # how many glowberries have been eaten
 var goal := 0  # glowberries that clear the level; 0 means play forever
 var rocks: Array[Vector2i] = []  # cells where a rock has fallen, oldest first
+var closed: Array[Vector2i] = []  # floor cells that closing walls have turned into wall
+var hunger := 0  # ticks left before the dragon starves
+var hunger_max := 0  # ticks a glowberry buys; 0 means the dragon never starves
+var starved := false  # true if the run ended because hunger ran out, not a crash
 
 var _grid_size: Vector2i
 var _rng := RandomNumberGenerator.new()
@@ -25,10 +32,13 @@ var _rock_rng := RandomNumberGenerator.new()  # its own stream, so rocks never m
 var _pending_growth := 0  # growth still owed from bites already taken
 var _rock_every := 0  # ticks between rocks; 0 means none
 var _rock_max := 0
+var _close_every := 0  # ticks between closings; 0 means walls never close
+var _close_rings := 0
+var _ring := 1  # the next ring to close; ring 0 is the border, which is already wall
 var _ticks := 0  # ticks played so far
 
 
-## The seed makes the "random" food placemnet repeatable, so tests can predict it.
+## The seed makes the "random" food placement repeatable, so tests can predict it.
 func _init(grid_size: Vector2i, seed_value := 1) -> void:
 	_grid_size = grid_size
 	board = Board.bordered(grid_size)
@@ -46,6 +56,10 @@ static func for_level(level: Level, seed_value := 1) -> Session:
 	session.goal = level.goal
 	session._rock_every = level.rock_every
 	session._rock_max = level.rock_max
+	session.hunger_max = level.hunger
+	session.hunger = level.hunger
+	session._close_every = level.close_every
+	session._close_rings = level.close_rings
 	session.place_food()  # again, now that the map and the dragon are in place
 	return session
 
@@ -82,13 +96,20 @@ func tick() -> void:
 		dragon.body.assign(before)  # the dragon stops on its last safe cell
 		state = State.DORMANT
 		return
+	if hunger_max > 0:
+		hunger -= 1
 	if head == food:
 		score += 1
 		_pending_growth += GROWTH_PER_FOOD
 		food = NO_FOOD
+		hunger = hunger_max  # a glowberry refills the tank, even on the last tick of it
 		if goal > 0 and score >= goal:
 			state = State.CLEARED
 			return
+	if hunger_max > 0 and hunger <= 0:
+		starved = true
+		state = State.DORMANT
+		return
 	if _pending_growth > 0:
 		# Growing means the tail stays where it was this step instead of following.
 		dragon.body.append(old_tail)
@@ -98,10 +119,12 @@ func tick() -> void:
 	_ticks += 1
 	if _rock_every > 0 and _ticks % _rock_every == 0:
 		_drop_rock()
+	if _close_every > 0 and _ticks % _close_every == 0:
+		_close_ring()
 
 
 ## Put the food on a random free cell: not solid, not under the dragon.
-## Public so tests can call it directly. If the baord is full there is no free cell.
+## Public so tests can call it directly. If the board is full there is no free cell.
 func place_food() -> void:
 	var free: Array[Vector2i] = []
 	for y in _grid_size.y:
@@ -130,3 +153,33 @@ func _drop_rock() -> void:
 	var spot := open[_rock_rng.randi_range(0, open.size() - 1)]
 	rocks.append(spot)
 	board.tiles[spot] = "rock"
+
+
+## Turn the next ring of floor into wall, working in from the border. A cell under the
+## dragon, or close to its head, is skipped and tried again at the next closing, and the
+## ring is only finished once every cell in it has closed. Food on a closed cell moves.
+func _close_ring() -> void:
+	if _ring > _close_rings:
+		return
+	var head := dragon.body[0]
+	var skipped := 0
+	for cell in board.tiles.keys():
+		if _ring_of(cell) != _ring or board.is_solid(cell):
+			continue
+		var distance: int = absi(cell.x - head.x) + absi(cell.y - head.y)
+		if dragon.body.has(cell) or distance < CLOSE_SAFE_DISTANCE:
+			skipped += 1
+		else:
+			board.tiles[cell] = "wall"
+			closed.append(cell)
+	if skipped == 0:
+		_ring += 1
+	if food != NO_FOOD and board.is_solid(food):
+		place_food()
+
+
+## How many steps in from the border a cell is: 0 on the border, 1 just inside it, ...
+func _ring_of(cell: Vector2i) -> int:
+	var from_left_top := mini(cell.x, cell.y)
+	var from_right_bottom := mini(_grid_size.x - 1 - cell.x, _grid_size.y - 1 - cell.y)
+	return mini(from_left_top, from_right_bottom)
