@@ -8,8 +8,15 @@ const LEVELS := [  # played in this order; add a file, add a line
 	"res://levels/03_closing_hunger.txt",
 ]
 const TICK_SECONDS := 0.1
+const WALK_SECONDS := 0.5  # the walking sound starts again this often while running
 const FONT_PATH := "res://assets/PressStart2P-Regular.ttf"  # pixel font, SIL OFL
 const WAVE := "[wave amp=40.0 freq=4.0 connected=2]%s[/wave]"  # every word in the game waves
+const SOUNDS := {  # what happened -> its sound file (names are case-sensitive on the web)
+	"walk": "res:///art/sfx/walk.wav",
+	"death": "res://art/sfx/death.wav",
+	"berry": "res://art/sfx/pickupberries.wav",
+	"power": "res://art/sfx/powerUp.wav",
+}
 const CAMERA_OFFSET := Vector3(0, 11, 7.5)  # above and behind the head
 const DIRECTIONS := {
 	"ui_up": Vector2i.UP,
@@ -32,8 +39,13 @@ var food_node := MeshInstance3D.new()
 var score_label := RichTextLabel.new()
 var message_label := RichTextLabel.new()  # BBCode, so words can wave
 var font: Font
+var sounds := {}  # sound name -> the AudioStreamPlayer that plays it
 var zzz := Label3D.new()
 var _clock := 0.0
+var _walk_clock := WALK_SECONDS  # starts full, so the first step sounds at once
+var _last_score := 0  # what the Session held last frame, to notice what just happened
+var _last_state := Session.State.WAITING
+var _held: Powerup = null
 
 
 func _ready() -> void:
@@ -46,6 +58,7 @@ func _ready() -> void:
 	_build_stage()
 	_build_pickups()
 	_build_hud()
+	_build_audio()
 	_draw_dragon()
 	_draw_food()
 	_draw_status()
@@ -77,8 +90,43 @@ func _process(delta: float) -> void:
 		_draw_placed(session.closed, "wall", -1.0)
 		_prune_placed()
 		_sync_pickups()
+	_play_sounds(delta)
 	_draw_status()
 	_follow(delta)
+
+
+## One player per sound. The walking sound is long, so it is restarted every second.
+func _build_audio() -> void:
+	for sound in SOUNDS:
+		var player := AudioStreamPlayer.new()
+		player.stream = load(SOUNDS[sound])
+		add_child(player)
+		sounds[sound] = player
+	sounds["walk"].volume_db = -8.0
+	_last_score = session.score
+	_last_state = session.state
+
+
+## The core never plays sounds. It only reports what is true (a score that went up, a
+## state that changed, a power now held), and this compares that with the last frame.
+func _play_sounds(delta: float) -> void:
+	if session.score > _last_score:
+		sounds["berry"].play()
+	if session.powerup != null and session.powerup != _held:
+		sounds["power"].play()
+	if session.state == Session.State.DORMANT and _last_state != Session.State.DORMANT:
+		sounds["death"].play()
+	if session.state == Session.State.PLAYING:
+		_walk_clock += delta
+		if _walk_clock >= WALK_SECONDS:
+			_walk_clock = 0.0
+			sounds["walk"].play()  # restarting it cuts the clip off at one second
+	else:
+		sounds["walk"].stop()
+		_walk_clock = WALK_SECONDS
+	_last_score = session.score
+	_last_state = session.state
+	_held = session.powerup
 
 
 ## Sky, light, and tiles live in app/stage.gd; the camera follows the head.
