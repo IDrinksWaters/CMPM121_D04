@@ -24,6 +24,12 @@ const DIRECTIONS := {
 	"ui_left": Vector2i.LEFT,
 	"ui_right": Vector2i.RIGHT,
 }
+const WASD_DIRECTIONS := {
+	KEY_W: Vector2i.UP,
+	KEY_A: Vector2i.LEFT,
+	KEY_S: Vector2i.DOWN,
+	KEY_D: Vector2i.RIGHT,
+}
 
 static var level_index := 0  # survives a scene reload, so clearing a level moves on
 
@@ -77,6 +83,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	for action in DIRECTIONS:
 		if event.is_action_pressed(action):
 			session.steer(DIRECTIONS[action])
+			return
+	if event is InputEventKey and event.is_pressed() and not event.is_echo():
+		if event.is_command_or_control_pressed() or event.alt_pressed:
+			return
+		var direction: Vector2i = WASD_DIRECTIONS.get(event.physical_keycode, Vector2i.ZERO)
+		if direction != Vector2i.ZERO:
+			session.steer(direction)
 
 
 func _process(delta: float) -> void:
@@ -265,7 +278,7 @@ func _draw_status() -> void:
 	var message := ""
 	match session.state:
 		Session.State.WAITING:
-			var intro := "%s\nEat %d glowberries\nPress an arrow key to start"
+			var intro := "%s\nEat %d glowberries\nUse WASD or arrow keys to start"
 			message = "[center]%s[/center]" % (WAVE % (intro % [level.title, level.goal]))
 		Session.State.CLEARED:
 			var lines := PackedStringArray(

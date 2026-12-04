@@ -4,8 +4,8 @@ Guide an ice-finned blue dragon through three arenas. Eat glowberries to clear
 each level. Berries make the dragon longer, so the more you eat, the harder it
 is to turn without biting your tail.
 
-[Play in your browser](https://idrinkswaters.github.io/CMPM121_D04/). Use the
-**arrow keys** to start and steer. Press **Enter** after a crash to retry or
+[Play in your browser](https://idrinkswaters.github.io/CMPM121_D04/). Use **WASD**
+or the **arrow keys** to start and steer. Press **Enter** after a crash to retry or
 after clearing a level to move on.
 
 - **Rockfall** drops boulders. Ember Breath clears the next one you hit.
