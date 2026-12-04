@@ -102,4 +102,6 @@ see html | _TODO_            |
 | A `CanvasLayer` draws above the 3D world            | https://docs.godotengine.org/en/stable/classes/class_canvaslayer. 
 see html           | _TODO_            |
 | Press Start 2P Font                                 | https://github.com/google/fonts/tree/main/ofl/pressstart2p 
-see html 
+see html           | Use as font assets, we load it in FONT_PATH in main 
+| jsfxr                                               | https://sfxr.me/
+see html           | We use this website to create sound effect, and load them into the game, thats how we got our sound effects
