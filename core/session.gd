@@ -22,6 +22,8 @@ var score := 0  # how many glowberries have been eaten
 var goal := 0  # glowberries that clear the level; 0 means play forever
 var rocks: Array[Vector2i] = []  # cells where a rock has fallen, oldest first
 var closed: Array[Vector2i] = []  # floor cells that closing walls have turned into wall
+var pickups := {}  # cell -> powerup id, lying on the floor until the head takes it
+var powerup: Powerup = null  # the power the dragon holds, if any
 var hunger := 0  # ticks left before the dragon starves
 var hunger_max := 0  # ticks a glowberry buys; 0 means the dragon never starves
 var starved := false  # true if the run ended because hunger ran out, not a crash
@@ -54,6 +56,7 @@ static func for_level(level: Level, seed_value := 1) -> Session:
 	session.board = level.make_board()
 	session.dragon.body.assign(level.dragon_cells(session.dragon.body.size()))
 	session.goal = level.goal
+	session.pickups = level.pickups.duplicate()
 	session._rock_every = level.rock_every
 	session._rock_max = level.rock_max
 	session.hunger_max = level.hunger
@@ -92,10 +95,17 @@ func tick() -> void:
 	# Dragon.tick has already dropped the tail, so the body checked here is the new one.
 	var bit_body: bool = dragon.body.slice(1).has(head)
 	var bit_staying_tail := _pending_growth > 0 and head == old_tail
-	if board.is_solid(head) or bit_body or bit_staying_tail:
+	var hit_solid := board.is_solid(head)
+	if hit_solid and _powerup_clears(head):
+		_burn(head)  # the held power clears the way, so there is no crash
+		hit_solid = false
+	if hit_solid or bit_body or bit_staying_tail:
 		dragon.body.assign(before)  # the dragon stops on its last safe cell
 		state = State.DORMANT
 		return
+	if head in pickups:
+		powerup = PowerupKinds.make(pickups[head])
+		pickups.erase(head)
 	if hunger_max > 0:
 		hunger -= 1
 	if head == food:
@@ -130,7 +140,8 @@ func place_food() -> void:
 	for y in _grid_size.y:
 		for x in _grid_size.x:
 			var cell := Vector2i(x, y)
-			if not board.is_solid(cell) and not dragon.body.has(cell):
+			var taken: bool = board.is_solid(cell) or dragon.body.has(cell) or cell in pickups
+			if not taken:
 				free.append(cell)
 	food = NO_FOOD if free.is_empty() else free[_rng.randi_range(0, free.size() - 1)]
 
@@ -146,6 +157,7 @@ func _drop_rock() -> void:
 	for cell in board.tiles:
 		var distance: int = absi(cell.x - head.x) + absi(cell.y - head.y)
 		var taken: bool = board.is_solid(cell) or dragon.body.has(cell) or cell == food
+		taken = taken or cell in pickups
 		if not taken and distance >= ROCK_SAFE_DISTANCE:
 			open.append(cell)
 	if open.is_empty():
@@ -172,6 +184,7 @@ func _close_ring() -> void:
 		else:
 			board.tiles[cell] = "wall"
 			closed.append(cell)
+			pickups.erase(cell)
 	if skipped == 0:
 		_ring += 1
 	if food != NO_FOOD and board.is_solid(food):
@@ -183,3 +196,17 @@ func _ring_of(cell: Vector2i) -> int:
 	var from_left_top := mini(cell.x, cell.y)
 	var from_right_bottom := mini(_grid_size.x - 1 - cell.x, _grid_size.y - 1 - cell.y)
 	return mini(from_left_top, from_right_bottom)
+
+
+## Does the power the dragon holds clear whatever is on this cell out of its way?
+func _powerup_clears(cell: Vector2i) -> bool:
+	return powerup != null and powerup.clears(board.kind_at(cell))
+
+
+## Clear a cell for the dragon and spend one charge of the power that did it.
+func _burn(cell: Vector2i) -> void:
+	rocks.erase(cell)
+	board.tiles[cell] = "floor"
+	powerup.charges -= 1
+	if powerup.charges <= 0:
+		powerup = null

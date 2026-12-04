@@ -12,11 +12,12 @@ const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 var source := ""  # the file this came from, for error messages
 var title := ""
 var goal := 1  # glowberries to eat to clear the level
-var rock_every := 0  # ticks between falling rocks; 0 means none
-var rock_max := 0  # most rocks on the board at once
-var hunger := 0  # ticks the dragon can go without a glowberry; 0 means it never starves
-var close_every := 0  # ticks between walls closing in; 0 means they never do
-var close_rings := 0  # how many rings of floor, counting in from the border, will close
+var rock_every := 0
+var rock_max := 0
+var hunger := 0
+var close_every := 0
+var close_rings := 0
+var pickups := {}  # Vector2i cell -> powerup id, waiting on the floor
 var size := Vector2i.ZERO
 var tiles := {}  # Vector2i cell -> tile kind name
 var start := NO_START  # where the dragon's head begins
@@ -135,9 +136,10 @@ func _read_legend_line(line: String, number: int, legend: Dictionary) -> void:
 		_fail(number, "legend lines look like '# = wall', got '%s'" % line)
 		return
 	var kind := rest.substr(1).strip_edges()
-	if kind != START and kind not in Board.TILES:
-		var known := ", ".join(PackedStringArray(Board.TILES.keys()))
-		_fail(number, "'%s' is not a tile kind (known: %s, %s)" % [kind, known, START])
+	if kind != START and kind not in Board.TILES and kind not in PowerupKinds.KINDS:
+		var names: Array = Board.TILES.keys() + PowerupKinds.KINDS.keys() + [START]
+		var known := ", ".join(PackedStringArray(names))
+		_fail(number, "'%s' is not a tile kind or powerup (known: %s)" % [kind, known])
 	elif glyph in legend:
 		_fail(number, "'%s' is already in the legend" % glyph)
 	else:
@@ -166,6 +168,9 @@ func _build_tiles(legend: Dictionary, rows: Array[String], row_lines: Array[int]
 					_fail(row_lines[y], "a second start; the map needs exactly one")
 				start = cell
 				tiles[cell] = "floor"
+			elif legend[glyph] in PowerupKinds.KINDS:
+				tiles[cell] = "floor"  # a powerup lies on the floor until the head takes it
+				pickups[cell] = legend[glyph]
 			else:
 				tiles[cell] = legend[glyph]
 	if start == NO_START:

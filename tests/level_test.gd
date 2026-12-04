@@ -75,6 +75,13 @@ func test_a_missing_file_is_an_error() -> void:
 	assert_true(_has_error(level, "res://levels/nope.txt: cannot open the file"))
 
 
+func test_a_powerup_in_the_legend_puts_a_pickup_on_the_floor() -> void:
+	var level := _parse("#####\n#@.^#\n#####", "# = wall\n. = floor\n@ = start\n^ = ember_breath\n")
+	assert_eq(level.errors, [])
+	assert_eq(level.pickups, {Vector2i(3, 1): "ember_breath"})
+	assert_eq(level.tiles[Vector2i(3, 1)], "floor")
+
+
 func test_a_start_inside_a_wall_is_not_clear() -> void:
 	# The head is at x=1, but the dragon's body would need x=0, -1 and -2.
 	assert_true(not _parse("####\n#@.#\n####").start_is_clear())

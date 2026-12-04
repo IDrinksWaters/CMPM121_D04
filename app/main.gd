@@ -25,6 +25,8 @@ var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var placed_nodes := {}  # cell -> the mesh drawn there after the ground was built
+var pickup_nodes := {}  # cell -> the flame icon of a power waiting on the floor
+var powerup_icon := MeshInstance3D.new()  # floats over the head of a dragon holding a power
 var camera := Camera3D.new()
 var food_node := MeshInstance3D.new()
 var score_label := RichTextLabel.new()
@@ -42,6 +44,7 @@ func _ready() -> void:
 		push_error("\n".join(PackedStringArray(level.errors)))
 	session = Session.for_level(level, randi())
 	_build_stage()
+	_build_pickups()
 	_build_hud()
 	_draw_dragon()
 	_draw_food()
@@ -72,6 +75,8 @@ func _process(delta: float) -> void:
 		_draw_food()
 		_draw_placed(session.rocks, "rock", 8.0)
 		_draw_placed(session.closed, "wall", -1.0)
+		_prune_placed()
+		_sync_pickups()
 	_draw_status()
 	_follow(delta)
 
@@ -82,6 +87,8 @@ func _build_stage() -> void:
 	add_child(camera)
 	food_node.mesh = meshes["food"]
 	add_child(food_node)
+	powerup_icon.scale = Vector3.ONE * 0.6
+	add_child(powerup_icon)
 	camera.position = _center(session.dragon.body[0]) + CAMERA_OFFSET
 
 
@@ -134,6 +141,8 @@ func _draw_food() -> void:
 	var text := "Eaten: %d / %d" % [session.score, session.goal]
 	if session.hunger_max > 0:
 		text += "\nEnergy: %s" % _energy_meter()
+	if session.powerup != null:
+		text += "\nPower: %s" % session.powerup.title
 	_set_text(score_label, WAVE % text)
 
 
@@ -159,10 +168,49 @@ func _draw_placed(cells: Array[Vector2i], mesh_name: String, from_y: float) -> v
 		move.tween_property(node, "position:y", 0.0, 0.4).from(from_y).set_trans(Tween.TRANS_QUAD)
 
 
+## A flame for every power lying on the floor. It flickers, so it reads as something to
+## pick up. The model is named after the power, so a new power only needs a model.
+func _build_pickups() -> void:
+	for cell in session.pickups:
+		var node := MeshInstance3D.new()
+		node.mesh = meshes[session.pickups[cell]]
+		node.position = _center(cell)
+		add_child(node)
+		pickup_nodes[cell] = node
+		var flicker := node.create_tween().set_loops()
+		flicker.tween_property(node, "scale", Vector3(1.0, 1.3, 1.0), 0.25)
+		flicker.tween_property(node, "scale", Vector3(1.0, 0.9, 1.0), 0.25)
+
+
+## Take away the flame of a power the dragon has picked up.
+func _sync_pickups() -> void:
+	for cell in pickup_nodes.keys():
+		if cell not in session.pickups:
+			pickup_nodes[cell].queue_free()
+			pickup_nodes.erase(cell)
+
+
+## A rock that was burned away is no longer in the Session, so its mesh shrinks and goes.
+func _prune_placed() -> void:
+	for cell in placed_nodes.keys():
+		if cell in session.rocks or cell in session.closed:
+			continue
+		var node: MeshInstance3D = placed_nodes[cell]
+		placed_nodes.erase(cell)
+		var burn := node.create_tween()
+		burn.tween_property(node, "scale", Vector3.ZERO, 0.25)
+		burn.tween_callback(node.queue_free)
+
+
 ## What the player should read right now: how to start, or why the dragon is asleep.
 func _draw_status() -> void:
 	var dormant := session.state == Session.State.DORMANT
 	zzz.visible = dormant
+	powerup_icon.visible = session.powerup != null
+	if session.powerup != null:
+		var bob := 0.1 * sin(Time.get_ticks_msec() / 200.0)
+		powerup_icon.mesh = meshes[session.powerup.id]
+		powerup_icon.position = _center(session.dragon.body[0]) + Vector3(0, 1.1 + bob, 0)
 	zzz.position = _center(session.dragon.body[0]) + Vector3(0, 1.4, 0)
 	var message := ""
 	match session.state:

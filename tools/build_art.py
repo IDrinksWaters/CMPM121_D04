@@ -326,7 +326,6 @@ def build_wall(bm):
 
 def build_rock(bm):
     """A boulder with glowing cracks, so a rock that just fell is easy to spot."""
-    '''FOR THE ROCKFALL LEVELS!!!!'''
     voxels(bm, ["""
         .rr.
         rrrr
@@ -341,6 +340,32 @@ def build_rock(bm):
         ....
         .rr.
         .rr.
+        ....
+        """])
+
+
+def build_ember_breath(bm):
+    """A small flame, the icon for the Ember Breath power. It is drawn on the floor where
+    the power waits, and again, smaller, above the head of a dragon that holds it."""
+    voxels(bm, ["""
+        .oo.
+        oooo
+        oooo
+        .oo.
+        """, """
+        ....
+        .oo.
+        .eo.
+        ....
+        """, """
+        ....
+        .eo.
+        ....
+        ....
+        """, """
+        ....
+        .e..
+        ....
         ....
         """])
 
@@ -371,8 +396,9 @@ PIECES = {  # the dragon kit; the game finds each mesh by these names
     "tail": build_tail,
 }
 
-PROPS = {  # things that sit on a floor cell, such as food
+PROPS = {  # things that sit on a floor cell, such as food; a power is named by its id
     "food": build_food,
+    "ember_breath": build_ember_breath,
 }
 
 TILES = {  # one entry per kind in core/board.gd's TILES; a new kind is one builder and one line
