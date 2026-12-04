@@ -91,7 +91,11 @@ func test_a_rock_never_falls_near_the_head_or_on_the_dragon_or_food() -> void:
 
 
 func test_the_number_of_rocks_is_capped() -> void:
-	var session := _session()
+	# The smaller arena has only one eligible cell after excluding the food.
+	var wide := ARENA.replace("##########", "##############")
+	wide = wide.replace("#........#", "#............#").replace("#....@...#", "#....@.......#")
+	var session := Session.for_level(Level.parse(wide, "wide_arena.txt"))
+	session.food = Vector2i(1, 1)
 	for i in 6:
 		session._drop_rock()
 	assert_eq(session.rocks.size(), 2)

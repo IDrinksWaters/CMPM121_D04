@@ -1,3 +1,4 @@
+; An Aurora Seed refills the dragon's energy just before it would starve.
 ; Level 3: Closing Hunger. The dragon starves if it goes 100 ticks without a glowberry, and a ring of the floor turns to wall every 120 ticks, working inward.
 title = Closing Hunger
 goal = 10
@@ -9,6 +10,7 @@ close_rings = 4
 # = wall
 . = floor
 @ = start
++ = aurora_seed
 
 [map]
 ########################
@@ -17,9 +19,9 @@ close_rings = 4
 #......................#
 #......................#
 #......................#
+#................+.....#
 #......................#
-#......................#
-#...@..................#
+#...@..+...............#
 #......................#
 #......................#
 #......................#

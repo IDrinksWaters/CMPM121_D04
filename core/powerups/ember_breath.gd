@@ -6,6 +6,7 @@ extends Powerup
 func _init() -> void:
 	id = "ember_breath"
 	title = "Ember Breath"
+	hint = "Burns the next rock"
 	charges = 1
 
 

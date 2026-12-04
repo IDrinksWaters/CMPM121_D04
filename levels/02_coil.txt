@@ -1,3 +1,4 @@
+; A Frost Coil lets the next glowberry score without growing the dragon.
 ; Level 2: The Coil. Three long walls make a winding track. Each wall can be rounded at a wide end or squeezed past at a narrow end, and your tail follows.
 title = The Coil
 goal = 10
@@ -6,11 +7,12 @@ goal = 10
 # = wall
 . = floor
 @ = start
+~ = frost_coil
  
 [map]
 ########################
 #......................#
-#...@..................#
+#...@..~...............#
 #......................#
 #..###############.....#
 #......................#
@@ -18,7 +20,7 @@ goal = 10
 #......................#
 #.....###############..#
 #......................#
-#......................#
+#..................~...#
 #......................#
 #..###############.....#
 #......................#

@@ -27,9 +27,28 @@ dragon longer, and its own body becomes the obstacle.
 | growth    | cells gained per glowberry (3)                           | `Session.GROWTH_PER_FOOD`                                   |
 | seed      | fixed number that makes glowberry placement repeatable   | `Session._init(seed_value)`                                 |
 | hunger    | ticks left before starving; a glowberry refills it       | `Session.hunger`                                            |
-| evolution | a powerup gained at a score threshold                    | `core/powerups/`                                            |
+| evolution | a one-use power collected from the floor                    | `core/powerups/`                                            |
 | level     | a board layout loaded from a text file                   | `levels/*.txt`, `core/level.gd`                             |
 | legend    | a level's table mapping one character to one tile kind   | level file, parsed by `Level`                               |
+
+## Levels and powerups
+
+The three levels in `levels/` use a legend to map one character to a tile, the
+dragon's start, or a pickup. Rockfall introduces falling boulders, The Coil uses
+long walls to make tight turns, and Closing Hunger adds a countdown and walls
+that close in.
+
+| Level | Pickup | What one charge does |
+| --- | --- | --- |
+| Rockfall | Ember Breath, an orange flame | Clears the next boulder the dragon hits. |
+| The Coil | Frost Coil, a blue ring | The next glowberry still counts toward the goal and restores energy, but adds no new growth. |
+| Closing Hunger | Aurora Seed, a green seed | Refills energy when it runs out. A glowberry collected on that tick takes priority and saves the charge. |
+
+The dragon holds one pickup at a time. A new one replaces the held power. The
+Session calls the shared `Powerup` methods and spends charges. Each subclass
+supplies its effect and display text. To place a new power, register its ID in
+`PowerupKinds`, use the ID in a level legend, and export a pickup model with the
+same name from `tools/build_art.py`.
 
 ## Where things live
 

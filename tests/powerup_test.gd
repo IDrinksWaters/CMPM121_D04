@@ -76,3 +76,59 @@ func test_ember_breath_does_not_burn_a_wall() -> void:
 func test_level_one_has_flames_to_pick_up() -> void:
 	var level := Level.load_file("res://levels/01_rockfall.txt")
 	assert_true(not level.pickups.is_empty())
+
+
+func test_the_coil_pickup_prevents_only_the_next_berrys_growth() -> void:
+	var level := Level.load_file("res://levels/02_coil.txt")
+	var session := Session.for_level(level)
+	session.food = Vector2i(8, 2)
+	session.hunger_max = 10
+	session.hunger = 5
+	var start_size := session.dragon.body.size()
+	session.begin()
+	for step in 3:
+		session.tick()
+	assert_true(session.powerup is FrostCoil)
+	assert_true(Vector2i(7, 2) not in session.pickups)
+	session.tick()
+	assert_eq(session.score, 1)
+	assert_eq(session.hunger, 10)
+	assert_eq(session.dragon.body.size(), start_size)
+	assert_eq(session.powerup, null)
+	session.food = Vector2i(9, 2)
+	session.tick()
+	assert_eq(session.dragon.body.size(), start_size + 1)
+
+
+func test_aurora_seed_refills_energy_once_before_starvation() -> void:
+	var level := Level.load_file("res://levels/03_closing_hunger.txt")
+	var session := Session.for_level(level)
+	session.food = Vector2i(1, 1)
+	session.begin()
+	for step in 3:
+		session.tick()
+	assert_true(session.powerup is AuroraSeed)
+	assert_true(Vector2i(7, 8) not in session.pickups)
+	session.hunger = 1
+	session.tick()
+	assert_eq(session.hunger, session.hunger_max)
+	assert_eq(session.state, Session.State.PLAYING)
+	assert_eq(session.powerup, null)
+	assert_eq(session.score, 0)
+	session.hunger = 1
+	session.tick()
+	assert_eq(session.state, Session.State.DORMANT)
+	assert_true(session.starved)
+
+
+func test_a_last_tick_berry_saves_the_aurora_seed_for_later() -> void:
+	var session := _session()
+	session.pickups.clear()
+	session.powerup = AuroraSeed.new()
+	session.hunger_max = 10
+	session.hunger = 1
+	session.food = Vector2i(6, 2)
+	session.begin()
+	session.tick()
+	assert_eq(session.hunger, 10)
+	assert_true(session.powerup is AuroraSeed)

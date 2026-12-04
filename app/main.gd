@@ -12,7 +12,7 @@ const WALK_SECONDS := 0.5  # the walking sound starts again this often while run
 const FONT_PATH := "res://assets/PressStart2P-Regular.ttf"  # pixel font, SIL OFL
 const WAVE := "[wave amp=40.0 freq=4.0 connected=2]%s[/wave]"  # every word in the game waves
 const SOUNDS := {  # what happened -> its sound file (names are case-sensitive on the web)
-	"walk": "res:///art/sfx/walk.wav",
+	"walk": "res://art/sfx/walk.wav",
 	"death": "res://art/sfx/death.wav",
 	"berry": "res://art/sfx/pickupberries.wav",
 	"power": "res://art/sfx/powerUp.wav",
@@ -32,7 +32,7 @@ var session: Session
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var placed_nodes := {}  # cell -> the mesh drawn there after the ground was built
-var pickup_nodes := {}  # cell -> the flame icon of a power waiting on the floor
+var pickup_nodes := {}  # cell -> the icon of a power waiting on the floor
 var powerup_icon := MeshInstance3D.new()  # floats over the head of a dragon holding a power
 var camera := Camera3D.new()
 var food_node := MeshInstance3D.new()
@@ -156,7 +156,7 @@ func _build_hud() -> void:
 	layer.add_child(score_label)
 	_style_label(message_label, 20)
 	message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)  # a strip across the top
-	message_label.offset_top = 90  # below the score, clear of the sleeping dragon
+	message_label.offset_top = 124  # leave room for score, energy, and the power hint
 	layer.add_child(message_label)
 	add_child(layer)
 	zzz.text = "Z z z"
@@ -191,6 +191,8 @@ func _draw_food() -> void:
 		text += "\nEnergy: %s" % _energy_meter()
 	if session.powerup != null:
 		text += "\nPower: %s" % session.powerup.title
+		if not session.powerup.hint.is_empty():
+			text += "\n%s" % session.powerup.hint
 	_set_text(score_label, WAVE % text)
 
 
@@ -216,7 +218,7 @@ func _draw_placed(cells: Array[Vector2i], mesh_name: String, from_y: float) -> v
 		move.tween_property(node, "position:y", 0.0, 0.4).from(from_y).set_trans(Tween.TRANS_QUAD)
 
 
-## A flame for every power lying on the floor. It flickers, so it reads as something to
+## An icon for every power lying on the floor. It pulses, so it reads as something to
 ## pick up. The model is named after the power, so a new power only needs a model.
 func _build_pickups() -> void:
 	for cell in session.pickups:
@@ -230,7 +232,7 @@ func _build_pickups() -> void:
 		flicker.tween_property(node, "scale", Vector3(1.0, 0.9, 1.0), 0.25)
 
 
-## Take away the flame of a power the dragon has picked up.
+## Remove any pickup whose cell is no longer in the Session.
 func _sync_pickups() -> void:
 	for cell in pickup_nodes.keys():
 		if cell not in session.pickups:

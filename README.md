@@ -1,8 +1,21 @@
-# D4 dev starter (proof of concept)
+# Glowberry Dragon
 
-A voxel dragon on a grid, snake rules: Godot and Blender, driven from text, with
-the same task habits as D3. The dragon moves and turns; food, growth, and
-collisions are yours to add, in `core/session.gd`.
+Guide an ice-finned blue dragon through three arenas. Eat glowberries to clear
+each level. Berries make the dragon longer, so the more you eat, the harder it
+is to turn without biting your tail.
+
+[Play in your browser](https://idrinkswaters.github.io/CMPM121_D04/). Use the
+**arrow keys** to start and steer. Press **Enter** after a crash to retry or
+after clearing a level to move on.
+
+- **Rockfall** drops boulders. Ember Breath clears the next one you hit.
+- **The Coil** makes you thread narrow turns. Frost Coil lets you eat one berry
+  without growing.
+- **Closing Hunger** shrinks the arena and runs down your energy. Aurora Seed
+  refills energy once when it runs out.
+
+See [DESIGN.md](DESIGN.md#adding-a-tile-kind) to add a tile kind, or use the
+commands below to run the project locally.
 
 | You want to                          | Run                  | What happens                                                                                                               |
 | ------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |

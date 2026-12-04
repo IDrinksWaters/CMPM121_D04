@@ -110,16 +110,23 @@ func tick() -> void:
 		hunger -= 1
 	if head == food:
 		score += 1
-		_pending_growth += GROWTH_PER_FOOD
+		if powerup != null and powerup.prevents_growth():
+			_spend_powerup()
+		else:
+			_pending_growth += GROWTH_PER_FOOD
 		food = NO_FOOD
 		hunger = hunger_max  # a glowberry refills the tank, even on the last tick of it
 		if goal > 0 and score >= goal:
 			state = State.CLEARED
 			return
 	if hunger_max > 0 and hunger <= 0:
-		starved = true
-		state = State.DORMANT
-		return
+		if powerup != null and powerup.rescues_hunger():
+			hunger = hunger_max
+			_spend_powerup()
+		else:
+			starved = true
+			state = State.DORMANT
+			return
 	if _pending_growth > 0:
 		# Growing means the tail stays where it was this step instead of following.
 		dragon.body.append(old_tail)
@@ -207,6 +214,10 @@ func _powerup_clears(cell: Vector2i) -> bool:
 func _burn(cell: Vector2i) -> void:
 	rocks.erase(cell)
 	board.tiles[cell] = "floor"
+	_spend_powerup()
+
+
+func _spend_powerup() -> void:
 	powerup.charges -= 1
 	if powerup.charges <= 0:
 		powerup = null
